@@ -36,7 +36,6 @@
             justify-content: center;
             align-items: flex-start;
             width: 100%;
-            max-width: 1200px;
         }
 
         .interactive-area,
@@ -48,8 +47,10 @@
         }
 
         .interactive-area {
-            flex-basis: 500px;
-            flex-grow: 1;
+            flex: 0 0 min(50vw, 100%);
+            width: min(50vw, 100%);
+            max-width: min(50vw, 100%);
+            min-width: min(50vw, 100%);
             text-align: center;
         }
 
@@ -69,6 +70,18 @@
         #ferrisWheelCanvas {
             background-color: #a7e2ff;
             /* 淺藍色天空背景 */
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        @media (max-width: 900px) {
+            .interactive-area {
+                flex: 1 1 100%;
+                width: 100%;
+                max-width: 100%;
+                min-width: 100%;
+            }
         }
 
         .info-card {
@@ -109,6 +122,33 @@
             color: #f57f17;
             font-weight: bold;
         }
+
+        #sineCurveCanvas {
+            width: 100%;
+            height: auto;
+            display: block;
+            margin-top: 10px;
+            border-radius: 12px;
+        }
+
+        .angle-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.95em;
+        }
+
+        .angle-table th,
+        .angle-table td {
+            border: 1px solid #c5e1a5;
+            padding: 6px 8px;
+            text-align: center;
+        }
+
+        .angle-table tbody tr.active {
+            background-color: #fff9c4;
+            font-weight: bold;
+        }
     </style>
 </head>
 
@@ -134,8 +174,18 @@
             </div>
 
             <div class="info-card">
-                <h3>📈 小王子的身高日記</h3>
-                <canvas id="sineWaveCanvas" width="400" height="150"></canvas>
+                <h3>🌊 sin 0° ~ 360° 曲線與重點角度</h3>
+                <canvas id="sineCurveCanvas" width="420" height="220"></canvas>
+                <table class="angle-table">
+                    <thead>
+                        <tr>
+                            <th>角度</th>
+                            <th>sin 值</th>
+                            <th>小提醒</th>
+                        </tr>
+                    </thead>
+                    <tbody id="importantAnglesBody"></tbody>
+                </table>
             </div>
 
             <div class="info-card">
@@ -157,8 +207,8 @@
         const ferrisWheelCanvas = document.getElementById('ferrisWheelCanvas');
         const fwCtx = ferrisWheelCanvas.getContext('2d');
 
-        const sineWaveCanvas = document.getElementById('sineWaveCanvas');
-        const swCtx = sineWaveCanvas.getContext('2d');
+        const sineCurveCanvas = document.getElementById('sineCurveCanvas');
+        const scCtx = sineCurveCanvas.getContext('2d');
 
         const sunMascotCanvas = document.getElementById('sunMascot');
         const sunCtx = sunMascotCanvas.getContext('2d');
@@ -166,20 +216,103 @@
         const angleDisplay = document.getElementById('angleDisplay');
         const sineDisplay = document.getElementById('sineDisplay');
         const mascotSpeech = document.getElementById('mascotSpeech');
+        const interactiveArea = document.querySelector('.interactive-area');
+        const importantAnglesBody = document.getElementById('importantAnglesBody');
 
         const princeImage = new Image();
         princeImage.src = 'prince.png';
         let isPrinceLoaded = false;
+        let princeNaturalWidth = 1;
+        let princeNaturalHeight = 1;
         princeImage.onload = () => {
             isPrinceLoaded = true;
+            princeNaturalWidth = princeImage.naturalWidth || princeImage.width || 1;
+            princeNaturalHeight = princeImage.naturalHeight || princeImage.height || 1;
         };
 
+        const importantAngles = [
+            { degree: 0, sinText: '0', note: '出發點，高度 0' },
+            { degree: 30, sinText: '1/2 ≈ 0.50', note: '上升中' },
+            { degree: 45, sinText: '√2/2 ≈ 0.71', note: '和底邊等長' },
+            { degree: 60, sinText: '√3/2 ≈ 0.87', note: '快到頂端' },
+            { degree: 90, sinText: '1', note: '最高點' },
+            { degree: 120, sinText: '√3/2 ≈ 0.87', note: '仍在天空' },
+            { degree: 135, sinText: '√2/2 ≈ 0.71', note: '對邊與底邊相等' },
+            { degree: 150, sinText: '1/2 ≈ 0.50', note: '回到 0.5 高度' },
+            { degree: 180, sinText: '0', note: '回到地面' },
+            { degree: 210, sinText: '-1/2 ≈ -0.50', note: '向下潛' },
+            { degree: 225, sinText: '-√2/2 ≈ -0.71', note: '第三象限' },
+            { degree: 240, sinText: '-√3/2 ≈ -0.87', note: '快到最低點' },
+            { degree: 270, sinText: '-1', note: '最低點' },
+            { degree: 300, sinText: '-√3/2 ≈ -0.87', note: '往上爬' },
+            { degree: 315, sinText: '-√2/2 ≈ -0.71', note: '對邊與底邊等長 (負)' },
+            { degree: 330, sinText: '-1/2 ≈ -0.50', note: '接近完成一圈' },
+            { degree: 360, sinText: '0', note: '整圈完成' }
+        ];
+
+        const importantAngleRows = [];
+
+        function buildImportantAnglesTable() {
+            if (!importantAnglesBody) return;
+            importantAnglesBody.innerHTML = '';
+            importantAngleRows.length = 0;
+
+            importantAngles.forEach(data => {
+                const row = document.createElement('tr');
+                row.dataset.degree = data.degree;
+                row.innerHTML = `<td>${data.degree}°</td><td>${data.sinText}</td><td>${data.note}</td>`;
+                importantAnglesBody.appendChild(row);
+                importantAngleRows.push({ degree: data.degree, element: row });
+            });
+        }
+
+        buildImportantAnglesTable();
+
+        function updateAngleTable(currentDegree) {
+            if (!importantAngleRows.length) return;
+
+            let closestRow = null;
+            let minDiff = Infinity;
+
+            importantAngleRows.forEach(({ degree, element }) => {
+                const diff = Math.abs(currentDegree - degree);
+                const wrappedDiff = Math.min(diff, 360 - diff);
+                if (wrappedDiff < minDiff) {
+                    minDiff = wrappedDiff;
+                    closestRow = element;
+                }
+                element.classList.remove('active');
+            });
+
+            if (closestRow && minDiff <= 7) {
+                closestRow.classList.add('active');
+            }
+        }
+
         // --- 摩天輪 (單位圓) 的設定 ---
-        const centerX = ferrisWheelCanvas.width / 2;
-        const centerY = ferrisWheelCanvas.height / 2;
-        const radius = ferrisWheelCanvas.width / 2 - 50; // 半徑
+        let centerX = ferrisWheelCanvas.width / 2;
+        let centerY = ferrisWheelCanvas.height / 2;
+        let radius = ferrisWheelCanvas.width / 2 - 50; // 半徑
         let angle = 0; // 初始角度 (弧度制)
         let isDragging = false;
+
+        function resizeFerrisWheelCanvas() {
+            const paddingOffset = 40; // 卡片左右各 20px padding
+            const rawWidth = interactiveArea.clientWidth - paddingOffset;
+            const size = rawWidth > 0 ? rawWidth : 200;
+
+            ferrisWheelCanvas.width = size;
+            ferrisWheelCanvas.height = size;
+
+            centerX = ferrisWheelCanvas.width / 2;
+            centerY = ferrisWheelCanvas.height / 2;
+
+            const safeMargin = Math.min(50, size * 0.1);
+            radius = Math.max(centerX - safeMargin, 20);
+        }
+
+        resizeFerrisWheelCanvas();
+        window.addEventListener('resize', resizeFerrisWheelCanvas);
 
         // --- 繪圖函數 ---
 
@@ -313,9 +446,58 @@
             // 繪製小王子
             drawLadybug(ladybugX, ladybugY);
 
+            // --- 三角形邊長標示 ---
+            const sinValue = Math.sin(angle);
+            const cosValue = Math.cos(angle);
+            const labelFontSize = Math.max(14, Math.min(24, radius * 0.12));
+
+            const drawEdgeLabel = (text, x, y, color) => {
+                fwCtx.save();
+                fwCtx.font = `${labelFontSize}px "Noto Sans TC", sans-serif`;
+                fwCtx.textAlign = 'center';
+                fwCtx.textBaseline = 'middle';
+                const metrics = fwCtx.measureText(text);
+                const padding = 6;
+                fwCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                fwCtx.fillRect(x - metrics.width / 2 - padding, y - labelFontSize / 2 - padding, metrics.width + padding * 2, labelFontSize + padding * 2);
+                fwCtx.fillStyle = color;
+                fwCtx.fillText(text, x, y);
+                fwCtx.restore();
+            };
+
+            // 對邊（sinθ）標示
+            const oppositeLabelX = ladybugX + (ladybugX >= 0 ? labelFontSize * 1.4 : -labelFontSize * 1.4);
+            const oppositeLabelY = ladybugY / 2;
+            drawEdgeLabel(sinValue.toFixed(2), oppositeLabelX, oppositeLabelY, '#D81B60');
+
+            // 鄰邊（cosθ）標示
+            const adjacentLabelX = ladybugX / 2;
+            const adjacentLabelY = sinValue >= 0 ? -labelFontSize * 1.4 : labelFontSize * 1.4;
+            drawEdgeLabel(cosValue.toFixed(2), adjacentLabelX, adjacentLabelY, '#2E7D32');
+
+            // 斜邊（半徑 = 1）標示
+            const midHypX = ladybugX / 2;
+            const midHypY = ladybugY / 2;
+            const hypoOffset = labelFontSize * 1.6;
+            const normalX = -Math.sin(angle);
+            const normalY = Math.cos(angle);
+            const hypoLabelX = midHypX + normalX * hypoOffset;
+            const hypoLabelY = midHypY - normalY * hypoOffset;
+            drawEdgeLabel('1.00', hypoLabelX, hypoLabelY, '#6A1B9A');
+
+            // 角度 θ 標示
+            const angleArcRadius = radius / 4;
+            let normalizedAngle = angle % (2 * Math.PI);
+            if (normalizedAngle < 0) normalizedAngle += 2 * Math.PI;
+            const angleLabelText = `${(normalizedAngle * 180 / Math.PI).toFixed(0)}°`;
+            const angleLabelRadius = angleArcRadius * 1.2;
+            const angleLabelX = Math.cos(normalizedAngle / 2) * angleLabelRadius;
+            const angleLabelY = -Math.sin(normalizedAngle / 2) * angleLabelRadius;
+            drawEdgeLabel(angleLabelText, angleLabelX, angleLabelY, '#9C27B0');
+
             // 繪製角度弧線
             fwCtx.beginPath();
-            fwCtx.arc(0, 0, radius / 4, 0, -angle, angle > 0); // 從0度畫到當前角度
+            fwCtx.arc(0, 0, angleArcRadius, 0, -angle, angle > 0); // 從0度畫到當前角度
             fwCtx.strokeStyle = '#9C27B0'; // 紫色弧線
             fwCtx.lineWidth = 3;
             fwCtx.stroke();
@@ -338,77 +520,142 @@
         }
 
         function drawLadybug(x, y) {
-            const spriteWidth = 64;
-            const spriteHeight = 64;
+            // 依照半徑縮放王子大小，設定上下界避免極端尺寸
+            const spriteSize = Math.max(40, Math.min(radius * 0.35, 140));
 
             if (isPrinceLoaded) {
-                fwCtx.drawImage(princeImage, x - spriteWidth / 2, y - spriteHeight / 2, spriteWidth, spriteHeight);
+                const maxDimension = Math.max(princeNaturalWidth, princeNaturalHeight);
+                const scale = spriteSize / maxDimension;
+                const drawWidth = princeNaturalWidth * scale;
+                const drawHeight = princeNaturalHeight * scale;
+
+                fwCtx.drawImage(princeImage, x - drawWidth / 2, y - drawHeight / 2, drawWidth, drawHeight);
                 return;
             }
 
-            // Fallback 圖形，避免圖片載入前畫面空白
+            // Fallback 圖形：用變動大小的瓢蟲佇列代替
+            const bodyRadius = spriteSize * 0.3;
+            const headRadius = bodyRadius * 0.55;
+
             fwCtx.beginPath();
-            fwCtx.arc(x, y, 12, 0, 2 * Math.PI);
+            fwCtx.arc(x, y, bodyRadius, 0, 2 * Math.PI);
             fwCtx.fillStyle = 'red';
             fwCtx.fill();
             fwCtx.strokeStyle = 'black';
             fwCtx.lineWidth = 1;
             fwCtx.stroke();
+
+            fwCtx.beginPath();
+            fwCtx.arc(x, y - bodyRadius * 0.9, headRadius, 0, 2 * Math.PI);
+            fwCtx.fillStyle = 'black';
+            fwCtx.fill();
+
+            fwCtx.beginPath();
+            fwCtx.moveTo(x, y - bodyRadius * 0.4);
+            fwCtx.lineTo(x, y + bodyRadius * 1.1);
+            fwCtx.stroke();
+
+            fwCtx.fillStyle = 'black';
+            const spotOffset = bodyRadius * 0.6;
+            const spotRadius = bodyRadius * 0.18;
+            fwCtx.beginPath(); fwCtx.arc(x - spotOffset, y - bodyRadius * 0.2, spotRadius, 0, 2 * Math.PI); fwCtx.fill();
+            fwCtx.beginPath(); fwCtx.arc(x + spotOffset, y - bodyRadius * 0.2, spotRadius, 0, 2 * Math.PI); fwCtx.fill();
+            fwCtx.beginPath(); fwCtx.arc(x - spotOffset * 0.7, y + bodyRadius * 0.5, spotRadius, 0, 2 * Math.PI); fwCtx.fill();
+            fwCtx.beginPath(); fwCtx.arc(x + spotOffset * 0.7, y + bodyRadius * 0.5, spotRadius, 0, 2 * Math.PI); fwCtx.fill();
         }
 
 
-        // 繪製 sin 波形圖
-        function drawSineWave() {
-            swCtx.clearRect(0, 0, sineWaveCanvas.width, sineWaveCanvas.height);
+        // 繪製 sin 曲線圖 (0° ~ 360°)
+        function drawSineCurve() {
+            if (!sineCurveCanvas) return;
 
-            const swWidth = sineWaveCanvas.width;
-            const swHeight = sineWaveCanvas.height;
-            const swCenterY = swHeight / 2;
-            const amplitude = swHeight / 2 - 10; // 振幅
+            const width = sineCurveCanvas.width;
+            const height = sineCurveCanvas.height;
+            const centerY = height / 2;
+            const amplitude = Math.max(height / 2 - 20, 10);
+            const currentDegree = ((angle * 180 / Math.PI) % 360 + 360) % 360;
+            const currentRad = currentDegree * Math.PI / 180;
 
-            // 繪製中心線
-            swCtx.beginPath();
-            swCtx.moveTo(0, swCenterY);
-            swCtx.lineTo(swWidth, swCenterY);
-            swCtx.strokeStyle = '#BDBDBD';
-            swCtx.stroke();
+            scCtx.clearRect(0, 0, width, height);
+            scCtx.fillStyle = '#F9FBF4';
+            scCtx.fillRect(0, 0, width, height);
 
-            // 繪製波形
-            swCtx.beginPath();
-            swCtx.strokeStyle = '#33691e'; // 深綠色波形
-            swCtx.lineWidth = 3;
+            scCtx.save();
+            scCtx.translate(0.5, 0.5);
 
-            for (let i = 0; i <= swWidth; i++) {
-                const currentAngle = (i / swWidth) * 2 * Math.PI; // 將畫布寬度映射到 2PI
-                if (currentAngle > angle && angle >= 0) { // 只畫到目前角度 (正向)
-                    break;
-                } else if (currentAngle > (angle + 2 * Math.PI) && angle < 0) { // 負向角度的處理
-                    break;
-                }
+            scCtx.strokeStyle = '#C5E1A5';
+            scCtx.lineWidth = 1;
+            scCtx.setLineDash([4, 6]);
+            const gridAngles = [0, 90, 180, 270, 360];
+            gridAngles.forEach(deg => {
+                const x = (deg / 360) * width;
+                scCtx.beginPath();
+                scCtx.moveTo(x, 12);
+                scCtx.lineTo(x, height - 12);
+                scCtx.stroke();
+            });
+            scCtx.setLineDash([]);
 
-                let displayAngle = currentAngle;
-                if (angle < 0) { // 如果是負角度，則從 2PI 倒數
-                    displayAngle = (i / swWidth) * 2 * Math.PI + angle;
-                    if (displayAngle < 0) displayAngle = 0; // 確保不畫出起始點之前的波浪
-                }
+            scCtx.beginPath();
+            scCtx.moveTo(0, centerY);
+            scCtx.lineTo(width, centerY);
+            scCtx.strokeStyle = '#BDBDBD';
+            scCtx.lineWidth = 1;
+            scCtx.stroke();
 
-                const y = swCenterY - Math.sin(displayAngle) * amplitude;
-
-                if (i === 0) {
-                    swCtx.moveTo(i, swCenterY - Math.sin(0) * amplitude); // 從0點開始
+            scCtx.beginPath();
+            for (let deg = 0; deg <= 360; deg++) {
+                const rad = deg * Math.PI / 180;
+                const x = (deg / 360) * width;
+                const y = centerY - Math.sin(rad) * amplitude;
+                if (deg === 0) {
+                    scCtx.moveTo(x, y);
                 } else {
-                    swCtx.lineTo(i, y);
+                    scCtx.lineTo(x, y);
                 }
             }
-            swCtx.stroke();
+            scCtx.strokeStyle = '#33691E';
+            scCtx.lineWidth = 3;
+            scCtx.stroke();
 
-            // 繪製當前位置的點
-            const currentX = (angle / (2 * Math.PI)) * swWidth; // 根據當前角度計算X
-            const currentY = swCenterY - Math.sin(angle) * amplitude;
-            swCtx.beginPath();
-            swCtx.arc(currentX, currentY, 5, 0, 2 * Math.PI);
-            swCtx.fillStyle = '#ff6f00'; // 橘色點
-            swCtx.fill();
+            importantAngles.forEach(data => {
+                const rad = data.degree * Math.PI / 180;
+                const x = (data.degree / 360) * width;
+                const y = centerY - Math.sin(rad) * amplitude;
+                const diff = Math.min(Math.abs(currentDegree - data.degree), 360 - Math.abs(currentDegree - data.degree));
+                const pointRadius = diff <= 5 ? 6 : 4;
+                const fillColor = diff <= 5 ? '#FF4081' : '#FF6F00';
+
+                scCtx.beginPath();
+                scCtx.arc(x, y, pointRadius, 0, 2 * Math.PI);
+                scCtx.fillStyle = fillColor;
+                scCtx.fill();
+                scCtx.strokeStyle = '#FFFFFF';
+                scCtx.lineWidth = 1.5;
+                scCtx.stroke();
+            });
+
+            const currentX = (currentDegree / 360) * width;
+            const currentY = centerY - Math.sin(currentRad) * amplitude;
+
+            scCtx.setLineDash([5, 6]);
+            scCtx.beginPath();
+            scCtx.moveTo(currentX, 12);
+            scCtx.lineTo(currentX, height - 12);
+            scCtx.strokeStyle = '#FF8F00';
+            scCtx.lineWidth = 2;
+            scCtx.stroke();
+            scCtx.setLineDash([]);
+
+            scCtx.beginPath();
+            scCtx.arc(currentX, currentY, 6, 0, 2 * Math.PI);
+            scCtx.fillStyle = '#FF6F00';
+            scCtx.fill();
+            scCtx.strokeStyle = '#FFFFFF';
+            scCtx.lineWidth = 2;
+            scCtx.stroke();
+
+            scCtx.restore();
         }
 
         // --- 更新與主循環 ---
@@ -437,12 +684,14 @@
             } else {
                 mascotSpeech.textContent = "小王子潛到地底下了！高度（對邊）是負的！";
             }
+
+            updateAngleTable(degree);
         }
 
         // 主動畫循環
         function gameLoop() {
             drawFerrisWheel();
-            drawSineWave();
+            drawSineCurve();
             updateInfo();
             drawSun();
             requestAnimationFrame(gameLoop);
