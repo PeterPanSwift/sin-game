@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小瓢蟲的摩天輪之旅！</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #e0f7fa;
+            /* 柔和的天空藍 */
+            color: #004d40;
+            /* 深藍綠色文字 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            padding: 20px;
+            margin: 0;
+            user-select: none;
+        }
+
+        h1 {
+            color: #ff6f00;
+            /* 橘色標題 */
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .main-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+            align-items: flex-start;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .interactive-area,
+        .info-area {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+        }
+
+        .interactive-area {
+            flex-basis: 500px;
+            flex-grow: 1;
+            text-align: center;
+        }
+
+        .info-area {
+            flex-basis: 400px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        canvas {
+            border-radius: 15px;
+            cursor: pointer;
+        }
+
+        #ferrisWheelCanvas {
+            background-color: #a7e2ff;
+            /* 淺藍色天空背景 */
+        }
+
+        .info-card {
+            background-color: #f1f8e9;
+            /* 淺綠色卡片 */
+            border: 2px solid #c5e1a5;
+            /* 邊框 */
+            border-radius: 15px;
+            padding: 15px;
+        }
+
+        .info-card h3 {
+            margin: 0 0 10px 0;
+            color: #33691e;
+            /* 深綠色標題 */
+        }
+
+        .info-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #ff6f00;
+            /* 橘色數值 */
+            text-align: right;
+        }
+
+        .mascot-card {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background-color: #fffde7;
+            /* 淺黃色 */
+            border: 2px solid #fff59d;
+        }
+
+        .mascot-speech {
+            flex-grow: 1;
+            font-size: 1.1em;
+            color: #f57f17;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🐞 小瓢蟲的摩天輪之旅！ 🎡</h1>
+
+    <div class="main-container">
+        <div class="interactive-area">
+            <h2>拖動小瓢蟲，開始冒險！</h2>
+            <canvas id="ferrisWheelCanvas" width="500" height="500"></canvas>
+        </div>
+
+        <div class="info-area">
+            <div class="info-card">
+                <h3>🎡 摩天輪轉了幾度？</h3>
+                <div id="angleDisplay" class="value">0°</div>
+            </div>
+
+            <div class="info-card">
+                <h3>📏 瓢蟲有多高？ (sin 的數值)</h3>
+                <div id="sineDisplay" class="value">0.00</div>
+            </div>
+
+            <div class="info-card">
+                <h3>📈 瓢蟲的身高日記</h3>
+                <canvas id="sineWaveCanvas" width="400" height="150"></canvas>
+            </div>
+
+            <div class="info-card">
+                <h3>📐 半徑 1 的 sin 公式</h3>
+                <p>摩天輪是一個半徑為 1 的單位圓。當角度是 θ 時，牠會和 X 軸形成一個直角三角形。</p>
+                <p>因為斜邊就是半徑，長度為 1，所以：sinθ = 對邊 ÷ 斜邊 = 對邊 ÷ 1 = 對邊。</p>
+                <p>換句話說，小瓢蟲的高度（Y 座標）就是 sinθ 的值，也是我們在右方圖表讀到的數字。</p>
+            </div>
+
+            <div class="info-card mascot-card">
+                <canvas id="sunMascot" width="60" height="60"></canvas>
+                <div id="mascotSpeech" class="mascot-speech">嗨！試著拖動小瓢蟲，看看牠的高度有什麼變化吧！</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 獲取所有需要的 HTML 元素 ---
+        const ferrisWheelCanvas = document.getElementById('ferrisWheelCanvas');
+        const fwCtx = ferrisWheelCanvas.getContext('2d');
+
+        const sineWaveCanvas = document.getElementById('sineWaveCanvas');
+        const swCtx = sineWaveCanvas.getContext('2d');
+
+        const sunMascotCanvas = document.getElementById('sunMascot');
+        const sunCtx = sunMascotCanvas.getContext('2d');
+
+        const angleDisplay = document.getElementById('angleDisplay');
+        const sineDisplay = document.getElementById('sineDisplay');
+        const mascotSpeech = document.getElementById('mascotSpeech');
+
+        // --- 摩天輪 (單位圓) 的設定 ---
+        const centerX = ferrisWheelCanvas.width / 2;
+        const centerY = ferrisWheelCanvas.height / 2;
+        const radius = ferrisWheelCanvas.width / 2 - 50; // 半徑
+        let angle = 0; // 初始角度 (弧度制)
+        let isDragging = false;
+
+        // --- 繪圖函數 ---
+
+        // 繪製小太陽嚮導
+        function drawSun() {
+            sunCtx.clearRect(0, 0, 60, 60);
+            // 太陽光芒
+            sunCtx.save();
+            sunCtx.translate(30, 30);
+            sunCtx.rotate(Date.now() / 1000 * 0.5); // 讓光芒旋轉
+            for (let i = 0; i < 8; i++) {
+                sunCtx.beginPath();
+                sunCtx.moveTo(0, 15);
+                sunCtx.lineTo(0, 28);
+                sunCtx.strokeStyle = '#FFD54F';
+                sunCtx.lineWidth = 4;
+                sunCtx.stroke();
+                sunCtx.rotate(Math.PI / 4);
+            }
+            sunCtx.restore();
+
+            // 太陽本體
+            sunCtx.beginPath();
+            sunCtx.arc(30, 30, 18, 0, 2 * Math.PI);
+            sunCtx.fillStyle = '#FFF176';
+            sunCtx.fill();
+
+            // 太陽微笑
+            sunCtx.beginPath();
+            sunCtx.arc(30, 33, 10, 0.2 * Math.PI, 0.8 * Math.PI);
+            sunCtx.strokeStyle = '#F57F17';
+            sunCtx.lineWidth = 2;
+            sunCtx.stroke();
+            // 眼睛
+            sunCtx.beginPath();
+            sunCtx.arc(25, 28, 2, 0, 2 * Math.PI);
+            sunCtx.arc(35, 28, 2, 0, 2 * Math.PI);
+            sunCtx.fillStyle = '#F57F17';
+            sunCtx.fill();
+        }
+
+
+        // 繪製整個摩天輪場景 (已更新，加入三角形)
+        function drawFerrisWheel() {
+            // 清除畫布並繪製背景
+            fwCtx.clearRect(0, 0, ferrisWheelCanvas.width, ferrisWheelCanvas.height);
+
+            // 繪製地面
+            fwCtx.fillStyle = '#81C784'; // 草地綠
+            fwCtx.fillRect(0, centerY, ferrisWheelCanvas.width, ferrisWheelCanvas.height - centerY);
+
+            // 設置坐標系原點到畫布中心
+            fwCtx.save();
+            fwCtx.translate(centerX, centerY);
+
+            // 繪製摩天輪軌道 (單位圓)
+            fwCtx.beginPath();
+            fwCtx.arc(0, 0, radius, 0, 2 * Math.PI);
+            fwCtx.strokeStyle = '#4FC3F7'; // 軌道藍色
+            fwCtx.lineWidth = 10;
+            fwCtx.stroke();
+
+            // 繪製坐標軸 (虛線)
+            fwCtx.setLineDash([5, 10]);
+            fwCtx.beginPath();
+            fwCtx.moveTo(-centerX, 0); // X軸
+            fwCtx.lineTo(centerX, 0);
+            fwCtx.moveTo(0, -centerY); // Y軸
+            fwCtx.lineTo(0, centerY);
+            fwCtx.strokeStyle = '#BDBDBD';
+            fwCtx.lineWidth = 1;
+            fwCtx.stroke();
+            fwCtx.setLineDash([]);
+
+            // 計算小瓢蟲的位置 (ladybugX, ladybugY)
+            const ladybugX = radius * Math.cos(angle);
+            const ladybugY = -radius * Math.sin(angle); // Canvas的Y軸是向下的，所以要加負號
+
+            // --- 繪製直角三角形 ---
+            fwCtx.beginPath();
+            fwCtx.moveTo(0, 0); // 圓心
+            fwCtx.lineTo(ladybugX, ladybugY); // 小瓢蟲位置 (斜邊)
+            fwCtx.lineTo(ladybugX, 0); // 高度線與X軸交點
+            fwCtx.closePath(); // 回到圓心，完成三角形
+
+            fwCtx.fillStyle = 'rgba(255, 235, 59, 0.5)'; // 半透明的黃色填充
+            fwCtx.fill();
+            fwCtx.strokeStyle = '#FFC107'; // 黃色邊框
+            fwCtx.lineWidth = 2;
+            fwCtx.stroke();
+
+            // 繪製 sin 的身高線 (對邊)
+            fwCtx.beginPath();
+            fwCtx.moveTo(ladybugX, ladybugY);
+            fwCtx.lineTo(ladybugX, 0);
+            fwCtx.strokeStyle = (Math.sin(angle) >= 0) ? '#F06292' : '#64B5F6'; // 高度為正用粉色，負用藍色
+            fwCtx.lineWidth = 4;
+            fwCtx.stroke();
+
+            // 繪製 cos 的底邊 (鄰邊)
+            fwCtx.beginPath();
+            fwCtx.moveTo(0, 0);
+            fwCtx.lineTo(ladybugX, 0);
+            fwCtx.strokeStyle = '#4CAF50'; // 綠色底邊
+            fwCtx.lineWidth = 4;
+            fwCtx.stroke();
+
+            // 繪製小瓢蟲
+            drawLadybug(ladybugX, ladybugY);
+
+            // 繪製角度弧線
+            fwCtx.beginPath();
+            fwCtx.arc(0, 0, radius / 4, 0, -angle, angle > 0); // 從0度畫到當前角度
+            fwCtx.strokeStyle = '#9C27B0'; // 紫色弧線
+            fwCtx.lineWidth = 3;
+            fwCtx.stroke();
+
+            // 繪製直角標誌
+            if (Math.abs(angle) > 0.01 && Math.abs(angle) < Math.PI * 2 - 0.01) { // 避免在0/360度時繪製直角
+                fwCtx.beginPath();
+                const rectSize = 10;
+                const sign = Math.sin(angle) > 0 ? 1 : -1;
+                fwCtx.moveTo(ladybugX, -sign * rectSize);
+                fwCtx.lineTo(ladybugX + sign * rectSize, -sign * rectSize);
+                fwCtx.lineTo(ladybugX + sign * rectSize, 0);
+                fwCtx.strokeStyle = '#FFC107';
+                fwCtx.lineWidth = 2;
+                fwCtx.stroke();
+            }
+
+
+            fwCtx.restore(); // 恢復坐標系
+        }
+
+        function drawLadybug(x, y) {
+            // 身體
+            fwCtx.beginPath();
+            fwCtx.arc(x, y, 12, 0, 2 * Math.PI);
+            fwCtx.fillStyle = 'red';
+            fwCtx.fill();
+            fwCtx.strokeStyle = 'black';
+            fwCtx.lineWidth = 1;
+            fwCtx.stroke();
+            // 頭
+            fwCtx.beginPath();
+            fwCtx.arc(x, y - 10, 6, 0, 2 * Math.PI);
+            fwCtx.fillStyle = 'black';
+            fwCtx.fill();
+            // 中線
+            fwCtx.beginPath();
+            fwCtx.moveTo(x, y - 5);
+            fwCtx.lineTo(x, y + 12);
+            fwCtx.stroke();
+            // 斑點
+            fwCtx.fillStyle = 'black';
+            fwCtx.beginPath(); fwCtx.arc(x - 5, y - 2, 2, 0, 2 * Math.PI); fwCtx.fill();
+            fwCtx.beginPath(); fwCtx.arc(x + 5, y - 2, 2, 0, 2 * Math.PI); fwCtx.fill();
+            fwCtx.beginPath(); fwCtx.arc(x - 4, y + 6, 2, 0, 2 * Math.PI); fwCtx.fill();
+            fwCtx.beginPath(); fwCtx.arc(x + 4, y + 6, 2, 0, 2 * Math.PI); fwCtx.fill();
+        }
+
+
+        // 繪製 sin 波形圖
+        function drawSineWave() {
+            swCtx.clearRect(0, 0, sineWaveCanvas.width, sineWaveCanvas.height);
+
+            const swWidth = sineWaveCanvas.width;
+            const swHeight = sineWaveCanvas.height;
+            const swCenterY = swHeight / 2;
+            const amplitude = swHeight / 2 - 10; // 振幅
+
+            // 繪製中心線
+            swCtx.beginPath();
+            swCtx.moveTo(0, swCenterY);
+            swCtx.lineTo(swWidth, swCenterY);
+            swCtx.strokeStyle = '#BDBDBD';
+            swCtx.stroke();
+
+            // 繪製波形
+            swCtx.beginPath();
+            swCtx.strokeStyle = '#33691e'; // 深綠色波形
+            swCtx.lineWidth = 3;
+
+            for (let i = 0; i <= swWidth; i++) {
+                const currentAngle = (i / swWidth) * 2 * Math.PI; // 將畫布寬度映射到 2PI
+                if (currentAngle > angle && angle >= 0) { // 只畫到目前角度 (正向)
+                    break;
+                } else if (currentAngle > (angle + 2 * Math.PI) && angle < 0) { // 負向角度的處理
+                    break;
+                }
+
+                let displayAngle = currentAngle;
+                if (angle < 0) { // 如果是負角度，則從 2PI 倒數
+                    displayAngle = (i / swWidth) * 2 * Math.PI + angle;
+                    if (displayAngle < 0) displayAngle = 0; // 確保不畫出起始點之前的波浪
+                }
+
+                const y = swCenterY - Math.sin(displayAngle) * amplitude;
+
+                if (i === 0) {
+                    swCtx.moveTo(i, swCenterY - Math.sin(0) * amplitude); // 從0點開始
+                } else {
+                    swCtx.lineTo(i, y);
+                }
+            }
+            swCtx.stroke();
+
+            // 繪製當前位置的點
+            const currentX = (angle / (2 * Math.PI)) * swWidth; // 根據當前角度計算X
+            const currentY = swCenterY - Math.sin(angle) * amplitude;
+            swCtx.beginPath();
+            swCtx.arc(currentX, currentY, 5, 0, 2 * Math.PI);
+            swCtx.fillStyle = '#ff6f00'; // 橘色點
+            swCtx.fill();
+        }
+
+        // --- 更新與主循環 ---
+
+        // 更新顯示的文字和嚮導提示
+        function updateInfo() {
+            const degree = (angle * 180 / Math.PI + 360 * 100) % 360; // 轉換為0-360度的角度
+            const sineValue = Math.sin(angle);
+
+            angleDisplay.textContent = `${degree.toFixed(0)}°`;
+            sineDisplay.textContent = `${sineValue.toFixed(2)}`;
+
+            // 更新小太陽說的話
+            if (degree > 355 || degree < 5) {
+                mascotSpeech.textContent = "我們在出發點！高度是 0！三角形變成一條線！";
+            } else if (degree > 85 && degree < 95) {
+                mascotSpeech.textContent = "哇！最高點！高度是 1 喔！斜邊就是對邊了！";
+            } else if (degree > 175 && degree < 185) {
+                mascotSpeech.textContent = "又回到地面了，高度變回 0。三角形又變成一條線。";
+            } else if (degree > 265 && degree < 275) {
+                mascotSpeech.textContent = "呀！潛到地底下了！高度是 -1！";
+            } else if (sineValue > 0.95) {
+                mascotSpeech.textContent = "快要到最高點了，對邊就快等於斜邊了！";
+            } else if (sineValue > 0) {
+                mascotSpeech.textContent = "小瓢蟲正在往上飛！高度（對邊）在增加！";
+            } else {
+                mascotSpeech.textContent = "小瓢蟲潛到地底下了！高度（對邊）是負的！";
+            }
+        }
+
+        // 主動畫循環
+        function gameLoop() {
+            drawFerrisWheel();
+            drawSineWave();
+            updateInfo();
+            drawSun();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- 事件監聽 ---
+        function getMouseAngle(event) {
+            const rect = ferrisWheelCanvas.getBoundingClientRect();
+            const x = (event.clientX || event.touches[0].clientX) - rect.left - centerX;
+            const y = (event.clientY || event.touches[0].clientY) - rect.top - centerY;
+            // atan2(y, x) 返回從X軸正向到點(x,y)的角度。因為Canvas的Y軸向下，所以y需要反轉。
+            // Math.atan2 的角度是從 -PI 到 PI。
+            let newAngle = Math.atan2(-y, x);
+
+            // 調整角度，使其從 0 到 2PI (0 到 360度)
+            if (newAngle < 0) {
+                newAngle += 2 * Math.PI;
+            }
+            return newAngle;
+        }
+
+        function handleStart(e) {
+            isDragging = true;
+            angle = getMouseAngle(e);
+            e.preventDefault();
+        }
+
+        function handleMove(e) {
+            if (isDragging) {
+                angle = getMouseAngle(e);
+                e.preventDefault();
+            }
+        }
+
+        function handleEnd() {
+            isDragging = false;
+        }
+
+        ferrisWheelCanvas.addEventListener('mousedown', handleStart);
+        ferrisWheelCanvas.addEventListener('mousemove', handleMove);
+        document.addEventListener('mouseup', handleEnd);
+
+        ferrisWheelCanvas.addEventListener('touchstart', handleStart);
+        ferrisWheelCanvas.addEventListener('touchmove', handleMove);
+        document.addEventListener('touchend', handleEnd);
+
+
+        // --- 啟動！ ---
+        gameLoop();
+
+    </script>
+
+</body>
+
+</html>
