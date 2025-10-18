@@ -107,6 +107,24 @@
             text-align: right;
         }
 
+        #angleDisplay {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            line-height: 1.1;
+        }
+
+        #angleDisplay .degree {
+            font-size: 1em;
+        }
+
+        #angleDisplay .radian {
+            font-size: 0.45em;
+            color: #00796b;
+            letter-spacing: 0.02em;
+        }
+
         .mascot-card {
             display: flex;
             align-items: center;
@@ -165,7 +183,10 @@
         <div class="info-area">
             <div class="info-card">
                 <h3>🎡 摩天輪轉了幾度？</h3>
-                <div id="angleDisplay" class="value">0°</div>
+                <div id="angleDisplay" class="value">
+                    <span class="degree">0°</span>
+                    <span class="radian">0 (0.00)</span>
+                </div>
             </div>
 
             <div class="info-card">
@@ -180,6 +201,7 @@
                     <thead>
                         <tr>
                             <th>角度</th>
+                            <th>弧度</th>
                             <th>sin 值</th>
                             <th>小提醒</th>
                         </tr>
@@ -260,13 +282,54 @@
             importantAngles.forEach(data => {
                 const row = document.createElement('tr');
                 row.dataset.degree = data.degree;
-                row.innerHTML = `<td>${data.degree}°</td><td>${data.sinText}</td><td>${data.note}</td>`;
+                const radianFraction = formatRadianFraction(data.degree);
+                row.innerHTML = `<td>${data.degree}°</td><td>${radianFraction}</td><td>${data.sinText}</td><td>${data.note}</td>`;
                 importantAnglesBody.appendChild(row);
                 importantAngleRows.push({ degree: data.degree, element: row });
             });
         }
 
         buildImportantAnglesTable();
+
+        function gcd(a, b) {
+            while (b !== 0) {
+                const temp = b;
+                b = a % b;
+                a = temp;
+            }
+            return a;
+        }
+
+        function formatRadianFraction(degreeValue) {
+            const normalizedDegree = ((degreeValue % 360) + 360) % 360;
+            const roundedDegree = Math.round(normalizedDegree);
+
+            const numerator = roundedDegree;
+            const denominator = 180;
+            const divisor = gcd(numerator, denominator);
+            const simpleNumerator = numerator / divisor;
+            const simpleDenominator = denominator / divisor;
+
+            let fractionText;
+            if (simpleNumerator === 0) {
+                fractionText = '0';
+            } else if (simpleDenominator === 1) {
+                fractionText = simpleNumerator === 1 ? 'π' : `${simpleNumerator}π`;
+            } else {
+                const numeratorPart = simpleNumerator === 1 ? 'π' : `${simpleNumerator}π`;
+                fractionText = `${numeratorPart}/${simpleDenominator}`;
+            }
+
+            return fractionText;
+        }
+
+        function formatRadianLabel(degreeValue, radianValue) {
+            const normalizedDegree = ((degreeValue % 360) + 360) % 360;
+            const roundedDegree = Math.round(normalizedDegree);
+            const fractionText = formatRadianFraction(roundedDegree);
+            const radianDecimal = (roundedDegree * Math.PI / 180).toFixed(2);
+            return `${fractionText} (${radianDecimal})`;
+        }
 
         function updateAngleTable(currentDegree) {
             if (!importantAngleRows.length) return;
@@ -665,7 +728,20 @@
             const degree = (angle * 180 / Math.PI + 360 * 100) % 360; // 轉換為0-360度的角度
             const sineValue = Math.sin(angle);
 
-            angleDisplay.textContent = `${degree.toFixed(0)}°`;
+            if (angleDisplay) {
+                const degreeSpan = document.createElement('span');
+                degreeSpan.className = 'degree';
+                degreeSpan.textContent = `${degree.toFixed(0)}°`;
+
+                const radianSpan = document.createElement('span');
+                radianSpan.className = 'radian';
+                radianSpan.textContent = formatRadianLabel(degree, angle);
+
+                angleDisplay.innerHTML = '';
+                angleDisplay.appendChild(degreeSpan);
+                angleDisplay.appendChild(radianSpan);
+            }
+
             sineDisplay.textContent = `${sineValue.toFixed(2)}`;
 
             // 更新小太陽說的話
