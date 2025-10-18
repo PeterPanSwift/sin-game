@@ -203,6 +203,7 @@
                             <th>角度</th>
                             <th>弧度</th>
                             <th>sin 值</th>
+                            <th>cos 值</th>
                             <th>小提醒</th>
                         </tr>
                     </thead>
@@ -253,23 +254,23 @@
         };
 
         const importantAngles = [
-            { degree: 0, sinText: '0', note: '出發點，高度 0' },
-            { degree: 30, sinText: '1/2 ≈ 0.50', note: '上升中' },
-            { degree: 45, sinText: '√2/2 ≈ 0.71', note: '和底邊等長' },
-            { degree: 60, sinText: '√3/2 ≈ 0.87', note: '快到頂端' },
-            { degree: 90, sinText: '1', note: '最高點' },
-            { degree: 120, sinText: '√3/2 ≈ 0.87', note: '仍在天空' },
-            { degree: 135, sinText: '√2/2 ≈ 0.71', note: '對邊與底邊相等' },
-            { degree: 150, sinText: '1/2 ≈ 0.50', note: '回到 0.5 高度' },
-            { degree: 180, sinText: '0', note: '回到地面' },
-            { degree: 210, sinText: '-1/2 ≈ -0.50', note: '向下潛' },
-            { degree: 225, sinText: '-√2/2 ≈ -0.71', note: '第三象限' },
-            { degree: 240, sinText: '-√3/2 ≈ -0.87', note: '快到最低點' },
-            { degree: 270, sinText: '-1', note: '最低點' },
-            { degree: 300, sinText: '-√3/2 ≈ -0.87', note: '往上爬' },
-            { degree: 315, sinText: '-√2/2 ≈ -0.71', note: '對邊與底邊等長 (負)' },
-            { degree: 330, sinText: '-1/2 ≈ -0.50', note: '接近完成一圈' },
-            { degree: 360, sinText: '0', note: '整圈完成' }
+            { degree: 0, sinText: '0', cosText: '1', note: '出發點，高度 0' },
+            { degree: 30, sinText: '1/2 ≈ 0.50', cosText: '√3/2 ≈ 0.87', note: '上升中' },
+            { degree: 45, sinText: '√2/2 ≈ 0.71', cosText: '√2/2 ≈ 0.71', note: '和底邊等長' },
+            { degree: 60, sinText: '√3/2 ≈ 0.87', cosText: '1/2 ≈ 0.50', note: '快到頂端' },
+            { degree: 90, sinText: '1', cosText: '0', note: '最高點' },
+            { degree: 120, sinText: '√3/2 ≈ 0.87', cosText: '-1/2 ≈ -0.50', note: '仍在天空' },
+            { degree: 135, sinText: '√2/2 ≈ 0.71', cosText: '-√2/2 ≈ -0.71', note: '對邊與底邊相等' },
+            { degree: 150, sinText: '1/2 ≈ 0.50', cosText: '-√3/2 ≈ -0.87', note: '回到 0.5 高度' },
+            { degree: 180, sinText: '0', cosText: '-1', note: '回到地面' },
+            { degree: 210, sinText: '-1/2 ≈ -0.50', cosText: '-√3/2 ≈ -0.87', note: '向下潛' },
+            { degree: 225, sinText: '-√2/2 ≈ -0.71', cosText: '-√2/2 ≈ -0.71', note: '第三象限' },
+            { degree: 240, sinText: '-√3/2 ≈ -0.87', cosText: '-1/2 ≈ -0.50', note: '快到最低點' },
+            { degree: 270, sinText: '-1', cosText: '0', note: '最低點' },
+            { degree: 300, sinText: '-√3/2 ≈ -0.87', cosText: '1/2 ≈ 0.50', note: '往上爬' },
+            { degree: 315, sinText: '-√2/2 ≈ -0.71', cosText: '√2/2 ≈ 0.71', note: '對邊與底邊等長 (負)' },
+            { degree: 330, sinText: '-1/2 ≈ -0.50', cosText: '√3/2 ≈ 0.87', note: '接近完成一圈' },
+            { degree: 360, sinText: '0', cosText: '1', note: '整圈完成' }
         ];
 
         const importantAngleRows = [];
@@ -283,7 +284,7 @@
                 const row = document.createElement('tr');
                 row.dataset.degree = data.degree;
                 const radianFraction = formatRadianFraction(data.degree);
-                row.innerHTML = `<td>${data.degree}°</td><td>${radianFraction}</td><td>${data.sinText}</td><td>${data.note}</td>`;
+                row.innerHTML = `<td>${data.degree}°</td><td>${radianFraction}</td><td>${data.sinText}</td><td>${data.cosText}</td><td>${data.note}</td>`;
                 importantAnglesBody.appendChild(row);
                 importantAngleRows.push({ degree: data.degree, element: row });
             });
