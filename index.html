@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小瓢蟲的摩天輪之旅！</title>
+    <title>小王子的摩天輪之旅！</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
 
@@ -114,11 +114,11 @@
 
 <body>
 
-    <h1>🐞 小瓢蟲的摩天輪之旅！ 🎡</h1>
+    <h1>小王子的摩天輪之旅！ 🎡</h1>
 
     <div class="main-container">
         <div class="interactive-area">
-            <h2>拖動小瓢蟲，開始冒險！</h2>
+            <h2>拖動小王子，開始冒險！</h2>
             <canvas id="ferrisWheelCanvas" width="500" height="500"></canvas>
         </div>
 
@@ -129,12 +129,12 @@
             </div>
 
             <div class="info-card">
-                <h3>📏 瓢蟲有多高？ (sin 的數值)</h3>
+                <h3>📏 小王子有多高？ (sin 的數值)</h3>
                 <div id="sineDisplay" class="value">0.00</div>
             </div>
 
             <div class="info-card">
-                <h3>📈 瓢蟲的身高日記</h3>
+                <h3>📈 小王子的身高日記</h3>
                 <canvas id="sineWaveCanvas" width="400" height="150"></canvas>
             </div>
 
@@ -142,12 +142,12 @@
                 <h3>📐 半徑 1 的 sin 公式</h3>
                 <p>摩天輪是一個半徑為 1 的單位圓。當角度是 θ 時，牠會和 X 軸形成一個直角三角形。</p>
                 <p>因為斜邊就是半徑，長度為 1，所以：sinθ = 對邊 ÷ 斜邊 = 對邊 ÷ 1 = 對邊。</p>
-                <p>換句話說，小瓢蟲的高度（Y 座標）就是 sinθ 的值，也是我們在右方圖表讀到的數字。</p>
+                <p>換句話說，小王子的高度（Y 座標）就是 sinθ 的值，也是我們在右方圖表讀到的數字。</p>
             </div>
 
             <div class="info-card mascot-card">
                 <canvas id="sunMascot" width="60" height="60"></canvas>
-                <div id="mascotSpeech" class="mascot-speech">嗨！試著拖動小瓢蟲，看看牠的高度有什麼變化吧！</div>
+                <div id="mascotSpeech" class="mascot-speech">嗨！試著拖動小王子，看看牠的高度有什麼變化吧！</div>
             </div>
         </div>
     </div>
@@ -166,6 +166,13 @@
         const angleDisplay = document.getElementById('angleDisplay');
         const sineDisplay = document.getElementById('sineDisplay');
         const mascotSpeech = document.getElementById('mascotSpeech');
+
+        const princeImage = new Image();
+        princeImage.src = 'prince.png';
+        let isPrinceLoaded = false;
+        princeImage.onload = () => {
+            isPrinceLoaded = true;
+        };
 
         // --- 摩天輪 (單位圓) 的設定 ---
         const centerX = ferrisWheelCanvas.width / 2;
@@ -247,14 +254,37 @@
             fwCtx.stroke();
             fwCtx.setLineDash([]);
 
-            // 計算小瓢蟲的位置 (ladybugX, ladybugY)
+            // 標示坐標軸的正負方向
+            const axisLabelOffset = 20;
+            fwCtx.font = '16px "Noto Sans TC", sans-serif';
+            fwCtx.fillStyle = '#455A64';
+
+            fwCtx.textAlign = 'center';
+            fwCtx.textBaseline = 'bottom';
+            fwCtx.fillText('+y', 0, -centerY + axisLabelOffset);
+
+            fwCtx.textBaseline = 'top';
+            fwCtx.fillText('-y', 0, centerY - axisLabelOffset);
+
+            fwCtx.textBaseline = 'middle';
+            fwCtx.textAlign = 'right';
+            fwCtx.fillText('+x', centerX - axisLabelOffset, 0);
+
+            fwCtx.textAlign = 'left';
+            fwCtx.fillText('-x', -centerX + axisLabelOffset, 0);
+
+            fwCtx.textAlign = 'left';
+            fwCtx.textBaseline = 'top';
+            fwCtx.fillText('(0,0)', 8, 8);
+
+            // 計算小王子的位置 (ladybugX, ladybugY)
             const ladybugX = radius * Math.cos(angle);
             const ladybugY = -radius * Math.sin(angle); // Canvas的Y軸是向下的，所以要加負號
 
             // --- 繪製直角三角形 ---
             fwCtx.beginPath();
             fwCtx.moveTo(0, 0); // 圓心
-            fwCtx.lineTo(ladybugX, ladybugY); // 小瓢蟲位置 (斜邊)
+            fwCtx.lineTo(ladybugX, ladybugY); // 小王子位置 (斜邊)
             fwCtx.lineTo(ladybugX, 0); // 高度線與X軸交點
             fwCtx.closePath(); // 回到圓心，完成三角形
 
@@ -280,7 +310,7 @@
             fwCtx.lineWidth = 4;
             fwCtx.stroke();
 
-            // 繪製小瓢蟲
+            // 繪製小王子
             drawLadybug(ladybugX, ladybugY);
 
             // 繪製角度弧線
@@ -308,7 +338,15 @@
         }
 
         function drawLadybug(x, y) {
-            // 身體
+            const spriteWidth = 64;
+            const spriteHeight = 64;
+
+            if (isPrinceLoaded) {
+                fwCtx.drawImage(princeImage, x - spriteWidth / 2, y - spriteHeight / 2, spriteWidth, spriteHeight);
+                return;
+            }
+
+            // Fallback 圖形，避免圖片載入前畫面空白
             fwCtx.beginPath();
             fwCtx.arc(x, y, 12, 0, 2 * Math.PI);
             fwCtx.fillStyle = 'red';
@@ -316,22 +354,6 @@
             fwCtx.strokeStyle = 'black';
             fwCtx.lineWidth = 1;
             fwCtx.stroke();
-            // 頭
-            fwCtx.beginPath();
-            fwCtx.arc(x, y - 10, 6, 0, 2 * Math.PI);
-            fwCtx.fillStyle = 'black';
-            fwCtx.fill();
-            // 中線
-            fwCtx.beginPath();
-            fwCtx.moveTo(x, y - 5);
-            fwCtx.lineTo(x, y + 12);
-            fwCtx.stroke();
-            // 斑點
-            fwCtx.fillStyle = 'black';
-            fwCtx.beginPath(); fwCtx.arc(x - 5, y - 2, 2, 0, 2 * Math.PI); fwCtx.fill();
-            fwCtx.beginPath(); fwCtx.arc(x + 5, y - 2, 2, 0, 2 * Math.PI); fwCtx.fill();
-            fwCtx.beginPath(); fwCtx.arc(x - 4, y + 6, 2, 0, 2 * Math.PI); fwCtx.fill();
-            fwCtx.beginPath(); fwCtx.arc(x + 4, y + 6, 2, 0, 2 * Math.PI); fwCtx.fill();
         }
 
 
@@ -411,9 +433,9 @@
             } else if (sineValue > 0.95) {
                 mascotSpeech.textContent = "快要到最高點了，對邊就快等於斜邊了！";
             } else if (sineValue > 0) {
-                mascotSpeech.textContent = "小瓢蟲正在往上飛！高度（對邊）在增加！";
+                mascotSpeech.textContent = "小王子正在往上飛！高度（對邊）在增加！";
             } else {
-                mascotSpeech.textContent = "小瓢蟲潛到地底下了！高度（對邊）是負的！";
+                mascotSpeech.textContent = "小王子潛到地底下了！高度（對邊）是負的！";
             }
         }
 
